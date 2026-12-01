@@ -1,0 +1,5 @@
+{
+    "name": "AQ Automation Report",
+    "output": "./artifacts/allure-report",
+    "resultsDir": "./artifacts/allure-results"
+}

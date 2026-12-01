@@ -1,0 +1,49 @@
+[project]
+name = "aq-play"
+version = "0.1.0"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "allure-pytest-bdd>=2.16.2",
+    "openpyxl>=3.1.5",
+    "playwright>=1.65.2",
+    "pytest>=9.2.0",
+    "pytest-bdd>=9.0.1",
+    "pytest-html>=4.2.0",
+    "pytest-playwright>=0.10.0",
+    "pytest-rerunfailures>=16.7",
+    "pytest-xdist>=3.8.0",
+    "python-dotenv>=1.2.4",
+]
+
+[tool.pytest.ini_options]
+addopts = "-s -v --browser-channel chrome --reruns=1 --reruns-delay=2 --alluredir=artifacts/allure-results --clean-alluredir -m 'not skip_ci' --slowmo 3000"
+markers = [
+    "skip_ci: tests excluded from running in CI/CD pipeline",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.5",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+exclude = [
+    ".venv",
+    "artifacts",
+    "__pycache__",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # Pyflakes
+    "I",   # Import sorting
+    "B",   # Bugbear
+    "UP",  # Pyupgrade
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

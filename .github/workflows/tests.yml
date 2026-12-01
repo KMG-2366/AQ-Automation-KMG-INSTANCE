@@ -1,0 +1,101 @@
+
+name: AQ Automation CI
+
+on:
+  push:
+    branches: [main]
+
+  pull_request:
+    branches: [main]
+
+  workflow_dispatch:
+    inputs:
+      scenario_id:
+        description: "Excel Scenario ID to execute (e.g., TestScenario_1, or 'all' to run all Execution=Yes scenarios)"
+        required: false
+        default: "all"
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Code Quality (Ruff)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          version: "latest"
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install dependencies (including dev tools)
+        run: uv sync --locked --all-groups --python 3.12
+
+      - name: Run Ruff Lint
+        run: uv run ruff check .
+
+      - name: Run Ruff Format Check
+        run: uv run ruff format --check .
+
+  test:
+    name: Test Execution (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    needs: lint
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          version: "latest"
+
+      - name: Set up Python ${{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: Install locked dependencies
+        run: uv sync --locked --all-groups --python ${{ matrix.python-version }}
+
+      - name: Install Google Chrome and System Dependencies
+        run: uv run playwright install --with-deps chrome
+
+      - name: Run Pytest BDD Test Suite
+        env:
+          AQ_BASE_URL: ${{ secrets.AQ_BASE_URL }}
+          AQ_USERNAME: ${{ secrets.AQ_USERNAME }}
+          AQ_PASSWORD: ${{ secrets.AQ_PASSWORD }}
+          EXCEL_FILE: "testdata/Config.xlsx"
+
+        run: |
+          SCENARIO="${{ github.event.inputs.scenario_id || 'all' }}"
+          if [ "$SCENARIO" != "all" ] && [ -n "$SCENARIO" ]; then
+            echo "Executing test suite with specific Scenario ID: $SCENARIO (excluding @skip_ci)"
+            uv run pytest -m "not skip_ci" --ids "$SCENARIO"
+          else
+            echo "Executing all runnable scenarios from Excel (Execution=Yes, excluding @skip_ci)"
+            uv run pytest -m "not skip_ci"
+          fi
+
+      - name: Upload Test Artifacts (Logs, Screenshots, Allure Results)
+        if: always()
+        uses: actions/upload-artifact@v4
+
+        with:
+          name: test-artifacts-python-${{ matrix.python-version }}
+          path: artifacts/
+          retention-days: 14

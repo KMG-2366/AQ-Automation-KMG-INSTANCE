@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agency AQ - Test Automation Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .console-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .console-scroll::-webkit-scrollbar-track { background: #0f172a; }
+    .console-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    .console-scroll::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Top Navbar -->
+  <header class="bg-slate-900 border-b border-slate-800 px-6 py-4 flex items-center justify-between sticky top-0 z-30 shadow-md">
+    <div class="flex items-center space-x-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+        <i class="fa-solid fa-play text-white text-lg"></i>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+          Agency AQ <span class="text-xs px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 font-medium">Test Automation Portal</span>
+        </h1>
+        <p class="text-xs text-slate-400">Playwright &bull; Pytest-BDD &bull; Chrome Channel &bull; Excel-Driven</p>
+      </div>
+    </div>
+
+    <!-- Right status chips -->
+    <div class="flex items-center space-x-4">
+      <div id="statusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 text-xs font-medium border border-slate-700">
+        <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+        <span>IDLE</span>
+      </div>
+      <button id="openAllureBtn" onclick="openAllureReport()" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition">
+        <i class="fa-solid fa-chart-pie"></i>
+        <span>Allure Report</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Grid -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Column: Controls & Configuration (5 Cols) -->
+    <div class="lg:col-span-5 flex flex-col space-y-6">
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-sm">
+        <h2 class="text-base font-semibold text-white mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-sliders text-blue-400"></i> Execution Configuration
+        </h2>
+
+        <form id="runForm" onsubmit="handleRun(event)" class="space-y-5">
+
+          <!-- Browser Mode: Headless vs Headed -->
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Browser Execution Mode</label>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="relative flex flex-col items-center p-3.5 border rounded-xl cursor-pointer text-center transition border-slate-700 bg-slate-800/50 hover:bg-slate-800 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-500/10 has-[:checked]:text-blue-400">
+                <input type="radio" name="mode" value="headless" checked class="hidden">
+                <i class="fa-solid fa-ghost text-lg mb-1"></i>
+                <span class="text-sm font-semibold">Headless</span>
+                <span class="text-[11px] text-slate-400 mt-0.5">Background (Fast / CI)</span>
+              </label>
+
+              <label class="relative flex flex-col items-center p-3.5 border rounded-xl cursor-pointer text-center transition border-slate-700 bg-slate-800/50 hover:bg-slate-800 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-500/10 has-[:checked]:text-blue-400">
+                <input type="radio" name="mode" value="headed" class="hidden">
+                <i class="fa-solid fa-desktop text-lg mb-1"></i>
+                <span class="text-sm font-semibold">Headed</span>
+                <span class="text-[11px] text-slate-400 mt-0.5">Visible Chrome Window</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Scenario Selection -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Excel Scenario ID</label>
+              <button type="button" onclick="loadScenarios()" class="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
+                <i class="fa-solid fa-rotate-right text-[10px]"></i> Refresh
+              </button>
+            </div>
+            <select id="scenarioSelect" onchange="handleScenarioChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+              <option value="loading">Loading scenarios from Excel...</option>
+            </select>
+            <input type="text" id="customScenarioInput" placeholder="Or enter custom Scenario ID (e.g. TestScenario_1)" class="hidden mt-2.5 w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <p class="text-[11px] text-slate-400 mt-1.5 flex items-center gap-1">
+              <i class="fa-regular fa-file-excel text-green-500"></i> Loaded directly from <code class="text-slate-300 font-mono">testdata/Config.xlsx</code>
+            </p>
+          </div>
+
+          <!-- Target Test Suite -->
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Target Test Module</label>
+            <select id="targetSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+              <option value="all">All Tests (Complete Test Suite)</option>
+            </select>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="pt-2 flex items-center gap-3">
+            <button type="submit" id="startBtn" class="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold py-3 px-4 rounded-xl shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
+              <i class="fa-solid fa-play"></i>
+              <span>Start Execution</span>
+            </button>
+
+            <button type="button" id="stopBtn" onclick="handleStop()" disabled class="bg-rose-600/20 border border-rose-500/30 hover:bg-rose-600/30 text-rose-300 font-semibold py-3 px-4 rounded-xl transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+              <i class="fa-solid fa-stop"></i>
+              <span>Stop</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Quick Metrics Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm text-xs text-slate-400 space-y-2.5">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+          <span class="font-medium text-slate-300">Elapsed Execution Time</span>
+          <span id="elapsedDisplay" class="font-mono text-white font-semibold">0.0s</span>
+        </div>
+        <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+          <span class="font-medium text-slate-300">Active Scenario</span>
+          <span id="activeScenarioDisplay" class="font-mono text-slate-300">-</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="font-medium text-slate-300">Browser Channel</span>
+          <span class="text-slate-300 font-semibold flex items-center gap-1.5">
+            <i class="fa-brands fa-chrome text-yellow-500"></i> Google Chrome
+          </span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right Column: Live Terminal Console (7 Cols) -->
+    <div class="lg:col-span-7 flex flex-col bg-slate-900 border border-slate-800 rounded-2xl shadow-sm overflow-hidden min-h-[580px]">
+
+      <!-- Terminal Header -->
+      <div class="bg-slate-950 px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <div class="w-3 h-3 rounded-full bg-rose-500/80"></div>
+          <div class="w-3 h-3 rounded-full bg-amber-500/80"></div>
+          <div class="w-3 h-3 rounded-full bg-emerald-500/80"></div>
+          <span class="ml-2 text-xs font-mono text-slate-400 font-medium">live-execution.log</span>
+        </div>
+
+        <div class="flex items-center space-x-2">
+          <label class="text-[11px] text-slate-400 flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="autoScrollCheck" checked class="rounded bg-slate-800 border-slate-700 text-blue-500 focus:ring-0">
+            <span>Auto-Scroll</span>
+          </label>
+          <button onclick="clearConsole()" class="text-xs text-slate-400 hover:text-white px-2 py-1 rounded bg-slate-800/60 hover:bg-slate-800 transition">
+            <i class="fa-solid fa-eraser"></i> Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Terminal Body -->
+      <div id="consoleOutput" class="flex-1 p-4 bg-slate-950 font-mono text-xs text-slate-300 overflow-y-auto console-scroll leading-relaxed whitespace-pre-wrap select-text">Welcome to Agency AQ Test Automation Portal.
+Select your execution parameters and click [Start Execution] to run tests.</div>
+
+      <!-- Terminal Footer Bar -->
+      <div class="bg-slate-950/80 px-4 py-2.5 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span id="terminalIndicator" class="inline-block w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="terminalStatusText">Ready</span>
+        </div>
+        <div>
+          <span id="lineCountDisplay">0 lines</span>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    let pollInterval = null;
+    let nextLogIndex = 0;
+    let isRunning = false;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadScenarios();
+      loadTests();
+      checkStatus();
+    });
+
+    async function loadScenarios() {
+      const select = document.getElementById("scenarioSelect");
+      try {
+        const res = await fetch("/api/scenarios");
+        const data = await res.json();
+        select.innerHTML = "";
+        const allOpt = document.createElement("option");
+        allOpt.value = "all";
+        allOpt.textContent = "All Runnable Scenarios (Excel Execution=Yes)";
+        select.appendChild(allOpt);
+        data.scenarios.forEach(sc => {
+          const opt = document.createElement("option");
+          opt.value = sc;
+          opt.textContent = sc;
+          select.appendChild(opt);
+        });
+        const customOpt = document.createElement("option");
+        customOpt.value = "__custom__";
+        customOpt.textContent = "-- Custom Scenario ID --";
+        select.appendChild(customOpt);
+      } catch (err) {
+        select.innerHTML = '<option value="TestScenario_1">TestScenario_1</option>';
+      }
+    }
+
+    function handleScenarioChange() {
+      const select = document.getElementById("scenarioSelect");
+      const customInput = document.getElementById("customScenarioInput");
+      if (select.value === "__custom__") {
+        customInput.classList.remove("hidden");
+        customInput.focus();
+      } else {
+        customInput.classList.add("hidden");
+      }
+    }
+
+    async function loadTests() {
+      const select = document.getElementById("targetSelect");
+      try {
+        const res = await fetch("/api/tests");
+        const data = await res.json();
+        select.innerHTML = "";
+        data.tests.forEach(t => {
+          const opt = document.createElement("option");
+          opt.value = t.id;
+          opt.textContent = t.name;
+          select.appendChild(opt);
+        });
+      } catch (err) {
+        select.innerHTML = '<option value="all">All Tests</option>';
+      }
+    }
+
+    async function handleRun(e) {
+      e.preventDefault();
+      if (isRunning) return;
+
+      const form = document.getElementById("runForm");
+      const mode = form.elements["mode"].value;
+      const scenarioSelect = document.getElementById("scenarioSelect");
+      let scenarioId = scenarioSelect.value;
+      if (scenarioId === "__custom__") {
+        scenarioId = document.getElementById("customScenarioInput").value.trim() || "TestScenario_1";
+      }
+      const target = document.getElementById("targetSelect").value;
+
+      clearConsole();
+      appendConsole(`[PORTAL] Initializing execution (Mode: ${mode.toUpperCase()}, Scenario: ${scenarioId}, Target: ${target})...\n`);
+
+      setRunningState(true);
+      nextLogIndex = 0;
+
+      try {
+        const res = await fetch("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode, scenario_id: scenarioId, target })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          appendConsole(`[ERROR] ${data.error || "Failed to start"}\n`);
+          setRunningState(false);
+          return;
+        }
+
+        document.getElementById("activeScenarioDisplay").textContent = scenarioId;
+        startPolling();
+      } catch (err) {
+        appendConsole(`[ERROR] Network error: ${err}\n`);
+        setRunningState(false);
+      }
+    }
+
+    async function handleStop() {
+      try {
+        await fetch("/api/stop", { method: "POST" });
+      } catch (err) {
+        console.error("Stop failed", err);
+      }
+    }
+
+    function startPolling() {
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = setInterval(pollLogs, 600);
+    }
+
+    async function pollLogs() {
+      try {
+        const res = await fetch(`/api/status?since=${nextLogIndex}`);
+        const data = await res.json();
+
+        if (data.logs && data.logs.length > 0) {
+          data.logs.forEach(l => appendConsole(l));
+          nextLogIndex = data.next_index;
+          document.getElementById("lineCountDisplay").textContent = `${data.total_logs} lines`;
+        }
+
+        document.getElementById("elapsedDisplay").textContent = `${data.elapsed_seconds}s`;
+
+        if (data.status === "completed") {
+          clearInterval(pollInterval);
+          setRunningState(false);
+          updateFinalBadge(data.exit_code);
+        }
+      } catch (err) {
+        console.error("Polling error", err);
+      }
+    }
+
+    async function checkStatus() {
+      try {
+        const res = await fetch("/api/status?since=0");
+        const data = await res.json();
+        if (data.status === "running") {
+          setRunningState(true);
+          document.getElementById("activeScenarioDisplay").textContent = data.scenario_id;
+          data.logs.forEach(l => appendConsole(l));
+          nextLogIndex = data.next_index;
+          startPolling();
+        } else if (data.status === "completed") {
+          updateFinalBadge(data.exit_code);
+        }
+      } catch (err) {
+        console.error("Initial check error", err);
+      }
+    }
+
+    function setRunningState(running) {
+      isRunning = running;
+      document.getElementById("startBtn").disabled = running;
+      document.getElementById("stopBtn").disabled = !running;
+
+      const badge = document.getElementById("statusBadge");
+      const indicator = document.getElementById("terminalIndicator");
+      const statusText = document.getElementById("terminalStatusText");
+
+      if (running) {
+        badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 text-amber-400 text-xs font-medium border border-amber-500/20";
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span><span>RUNNING</span>';
+        indicator.className = "inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+        statusText.textContent = "Execution in progress...";
+      }
+    }
+
+    function updateFinalBadge(exitCode) {
+      const badge = document.getElementById("statusBadge");
+      const indicator = document.getElementById("terminalIndicator");
+      const statusText = document.getElementById("terminalStatusText");
+
+      if (exitCode === 0) {
+        badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-medium border border-emerald-500/20";
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>PASSED</span>';
+        indicator.className = "inline-block w-2 h-2 rounded-full bg-emerald-400";
+        statusText.textContent = "Finished: Passed (Exit 0)";
+      } else {
+        badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-500/10 text-rose-400 text-xs font-medium border border-rose-500/20";
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-400"></span><span>FAILED</span>';
+        indicator.className = "inline-block w-2 h-2 rounded-full bg-rose-400";
+        statusText.textContent = `Finished: Failed (Exit ${exitCode})`;
+      }
+    }
+
+    function appendConsole(text) {
+      const output = document.getElementById("consoleOutput");
+      output.textContent += text;
+      if (document.getElementById("autoScrollCheck").checked) {
+        output.scrollTop = output.scrollHeight;
+      }
+    }
+
+    function clearConsole() {
+      document.getElementById("consoleOutput").textContent = "";
+      document.getElementById("lineCountDisplay").textContent = "0 lines";
+    }
+
+    async function openAllureReport() {
+      try {
+        appendConsole("\n[PORTAL] Generating Allure Report...\n");
+        const res = await fetch("/api/allure", { method: "POST" });
+        const data = await res.json();
+        if (data.ok) {
+          appendConsole(`[PORTAL] ${data.message}\n`);
+        } else {
+          appendConsole(`[WARN] ${data.error}\n`);
+        }
+      } catch (err) {
+        appendConsole(`[ERROR] Could not trigger Allure: ${err}\n`);
+      }
+    }
+  </script>
+</body>
+</html>
