@@ -19,6 +19,7 @@ dependencies = [
 addopts = "-s -v --browser-channel chrome --reruns=1 --reruns-delay=2 --alluredir=artifacts/allure-results --clean-alluredir -m 'not skip_ci' --slowmo 3000"
 markers = [
     "skip_ci: tests excluded from running in CI/CD pipeline",
+    "excel_sheet(name): parametrize a test once for every matching record in an Excel sheet",
 ]
 
 [dependency-groups]

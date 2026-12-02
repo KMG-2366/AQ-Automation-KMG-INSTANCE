@@ -4,6 +4,7 @@
 
 APPLICANT_INFORMATION = {}
 LOCATIONS = {}
+PROPERTY_INSIGHTS = {}
 CONTACT_INFORMATION = {}
 GENERAL_INFORMATION = {}
 PRIOR_HISTORY = {}
@@ -31,6 +32,7 @@ UNDERWRITER_PORTAL = {}
 SHEET_DATA_MAPPING = {
     "Applicant Information": APPLICANT_INFORMATION,
     "Locations": LOCATIONS,
+    "Property Insights": PROPERTY_INSIGHTS,
     "Contact Information": CONTACT_INFORMATION,
     "General Information": GENERAL_INFORMATION,
     "Prior History": PRIOR_HISTORY,
@@ -71,3 +73,4 @@ def initialize(scenario_data):
         data_dictionary.clear()
 
         data_dictionary.update(scenario_data.get(sheet_name, {}))
+        print(f"Data for '{sheet_name}' sheet initialized: {data_dictionary}")
