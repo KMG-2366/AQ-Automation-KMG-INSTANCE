@@ -64,5 +64,3 @@ def verify_full_quote_page(authenticated_page):
     assert quote_page.is_full_quote_page_open(), (
         f"Full Quote page was not opened successfully. Current URL: {authenticated_page.url}"
     )
-
-    quote_page.cancel_process()
