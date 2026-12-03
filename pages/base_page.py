@@ -1,6 +1,8 @@
 import inspect
+import re
+from datetime import date, datetime
 
-from playwright.sync_api import Page
+from playwright.sync_api import Locator, Page, expect
 
 from utilities.logger import log_page_action
 
@@ -38,3 +40,50 @@ class BasePage:
     def wait_for_page_load(self):
 
         self.page.wait_for_load_state("domcontentloaded")
+
+    @staticmethod
+    def _parse_date(value: date | datetime | str) -> date:
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, date):
+            return value
+        try:
+            return datetime.strptime(str(value).strip(), "%m/%d/%Y").date()
+        except ValueError as exc:
+            raise ValueError("Date must be an Excel date or text in MM/DD/YYYY format.") from exc
+
+    @classmethod
+    def _date_pattern(cls, value: date | datetime | str):
+        parsed = cls._parse_date(value)
+        return re.compile(rf"^0?{parsed.month}/0?{parsed.day}/{parsed.year}$")
+
+    def select_date(self, date_input: Locator, calendar_icon: Locator, date_value: date | datetime | str):
+        parsed = self._parse_date(date_value)
+        expected_date = self._date_pattern(parsed)
+        if expected_date.fullmatch(date_input.input_value()):
+            return
+
+        expect(date_input).to_be_visible()
+        expect(calendar_icon).to_be_visible()
+        calendar_icon.click()
+
+        date_picker = self.page.locator("ngb-datepicker.dropdown-menu.show")
+        expect(date_picker).to_be_visible()
+        navigation = date_picker.locator("ngb-datepicker-navigation")
+        year_select = navigation.locator('select[aria-label="Select year"]')
+        month_select = navigation.locator('select[aria-label="Select month"]')
+
+        year_label = str(parsed.year)
+        month_label = parsed.strftime("%b")
+        expect(year_select.locator("option", has_text=re.compile(rf"^{re.escape(year_label)}$"))).to_have_count(1)
+        year_select.select_option(label=year_label)
+        expect(month_select.locator("option", has_text=re.compile(rf"^{re.escape(month_label)}$"))).to_have_count(1)
+        month_select.select_option(label=month_label)
+
+        day_name = f"{parsed.strftime('%A, %B')} {parsed.day}, {parsed.year}"
+        day = date_picker.locator(".ngb-dp-content ngb-datepicker-month[role='grid']").get_by_role(
+            "gridcell", name=day_name, exact=True
+        )
+        expect(day).to_be_visible()
+        day.click()
+        expect(date_input).to_have_value(expected_date)
