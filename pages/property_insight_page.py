@@ -15,7 +15,7 @@ class PropertyInsightPage(BasePage):
         self._property_insight_dropdown = self.page.locator("#PageScrollContent-2 select")
 
     def click_property_insight_btn(self):
-
+        expect(self._property_insight_btn).to_be_visible(timeout=15000)
         self._property_insight_btn.click()
 
     def select_property_insight_dropdown(self, value: str):

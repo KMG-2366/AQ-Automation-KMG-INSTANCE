@@ -2,27 +2,27 @@
 # CENTRAL EXCEL DATA
 # ============================================================
 
-APPLICANT_INFORMATION = {}
-LOCATIONS = {}
-PROPERTY_INSIGHTS = {}
-CONTACT_INFORMATION = {}
-GENERAL_INFORMATION = {}
-PRIOR_HISTORY = {}
-COMMERCIAL_LIABILITY = {}
-GENERAL_LIABILITY_INFORMATION = {}
-PROPERTY_INFORMATION = {}
-BUSINESS_AUTO = {}
-CRIME = {}
-EXCESS_LIABILITY = {}
-INLAND_MARINE = {}
-REPLACEMENT_COST = {}
-UNDERWRITING_QUESTION = {}
-QUOTE_GENERATION = {}
-QUOTE_PREMIUM = {}
-QUOTE_UPLOAD_ACORD_GENERATION = {}
-DATA_IMPUTATION_CL = {}
-DATA_IMPUTATION_UQ = {}
-UNDERWRITER_PORTAL = {}
+APPLICANT_INFORMATION = []
+LOCATIONS = []
+PROPERTY_INSIGHTS = []
+CONTACT_INFORMATION = []
+GENERAL_INFORMATION = []
+PRIOR_HISTORY = []
+COMMERCIAL_LIABILITY = []
+GENERAL_LIABILITY_INFORMATION = []
+PROPERTY_INFORMATION = []
+BUSINESS_AUTO = []
+CRIME = []
+EXCESS_LIABILITY = []
+INLAND_MARINE = []
+REPLACEMENT_COST = []
+UNDERWRITING_QUESTION = []
+QUOTE_GENERATION = []
+QUOTE_PREMIUM = []
+QUOTE_UPLOAD_ACORD_GENERATION = []
+DATA_IMPUTATION_CL = []
+DATA_IMPUTATION_UQ = []
+UNDERWRITER_PORTAL = []
 
 
 # ============================================================
@@ -61,16 +61,19 @@ SHEET_DATA_MAPPING = {
 
 def initialize(scenario_data):
     """
-    Initialize central dictionaries with data
-    belonging to the selected Scenario ID.
+    Initialize central sheet data for the selected Scenario ID.
 
     Args:
         scenario_data (dict):
-            Data returned by ExcelReader.
+            Data returned by ExcelReader, containing a list of records per sheet.
     """
 
     for sheet_name, data_dictionary in SHEET_DATA_MAPPING.items():
         data_dictionary.clear()
 
-        data_dictionary.update(scenario_data.get(sheet_name, {}))
+        data = scenario_data.get(sheet_name, [])
+        if isinstance(data, dict):
+            data_dictionary.append(data)
+        else:
+            data_dictionary.extend(data)
         print(f"Data for '{sheet_name}' sheet initialized: {data_dictionary}")

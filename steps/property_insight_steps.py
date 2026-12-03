@@ -16,7 +16,8 @@ def create_new_quote(authenticated_page):
 
     quote_page = QuotePage(authenticated_page)
 
-    quote_page.create_quote(value_1=QUOTE_GENERATION["line_of_business"], value_2=QUOTE_GENERATION["primary_state"])
+    quote_data = QUOTE_GENERATION[0]
+    quote_page.create_quote(value_1=quote_data["line_of_business"], value_2=quote_data["primary_state"])
 
 
 @when("I navigate to the Property Insight")
@@ -32,7 +33,7 @@ def verify_property_insight_data(authenticated_page):
 
     property_page = PropertyInsightPage(authenticated_page)
 
-    value = PROPERTY_INSIGHTS["location_number"]
+    value = PROPERTY_INSIGHTS[0]["location_number"]
 
     property_page.fill_property_insight_dropdown(value)
 
