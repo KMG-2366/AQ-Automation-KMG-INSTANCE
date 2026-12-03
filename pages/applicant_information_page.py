@@ -4,7 +4,6 @@ from datetime import date, datetime
 from playwright.sync_api import Page, expect
 
 from pages.base_page import BasePage
-from utilities.logger import get_logger
 
 
 class ApplicantInformationPage(BasePage):
@@ -26,6 +25,7 @@ class ApplicantInformationPage(BasePage):
         self._street_address_input = labelled_input("Street Address")
         self._primary_location_checkbox = self.page.locator("#PrimaryAddress71")
         self._primary_location_label = self.page.locator('label[for="PrimaryAddress71"]')
+        self._primary_location_control = self._primary_location_label.locator(".checkercheckbox")
         self._fein_input = labelled_input("FEIN OR SEC")
         self._sic_input = self.page.locator("#input-sic")
         self._naics_input = self.page.locator("#naics-naics")
@@ -114,19 +114,6 @@ class ApplicantInformationPage(BasePage):
             expect(locator).to_be_enabled()
             locator.fill(self._text(value))
 
-    def _run_field(self, field_name, value, action, *args):
-        logger = get_logger()
-        if not self._has_value(value):
-            logger.info("APPLICANT FIELD SKIPPED | %s | blank Excel value", field_name)
-            return
-        logger.info("APPLICANT FIELD STARTED | %s", field_name)
-        try:
-            action(*args, value)
-        except Exception as exc:
-            logger.error("APPLICANT FIELD FAILED | %s | %s", field_name, type(exc).__name__)
-            raise
-        logger.info("APPLICANT FIELD COMPLETED | %s", field_name)
-
     def _wait_for_loading(self):
         expect(self._loader).to_be_hidden(timeout=60000)
 
@@ -166,7 +153,6 @@ class ApplicantInformationPage(BasePage):
         expect(selected_radio).to_be_checked()
 
     def _wait_for_zip_fields(self, applicant_data: dict, expected_state, fill_county: bool = False):
-        get_logger().info("APPLICANT ZIP FIELDS STARTED | state, city, county")
         for locator in (self._state_input, self._city_input):
             expect(locator).to_have_value(re.compile(r"\S"), timeout=20000)
         self.page.wait_for_function(
@@ -185,13 +171,10 @@ class ApplicantInformationPage(BasePage):
             expect(self._county_input).to_have_value(
                 re.compile(rf"^\s*{re.escape(self._text(applicant_data['county']))}\s*$", re.IGNORECASE)
             )
-        get_logger().info("APPLICANT ZIP FIELDS COMPLETED | state, city, county")
 
     def open_applicant_information(self):
         # Create Quote starts the transition to the Applicant Information form.
-        get_logger().info("APPLICANT FORM WAITING | First Name Insured")
         expect(self._name_input).to_be_visible(timeout=30000)
-        get_logger().info("APPLICANT FORM READY | First Name Insured visible")
 
     def _fill_zip(self, applicant_data, expected_state, value):
         self._fill_text(self._zip_input, value)
@@ -207,32 +190,38 @@ class ApplicantInformationPage(BasePage):
         self._wait_for_loading()
         should_be_checked = self._yes_or_no(value, "Primary Location") == "yes"
         if self._primary_location_checkbox.is_checked() != should_be_checked:
-            self._primary_location_label.click()
+            self._primary_location_control.click()
         if should_be_checked:
             expect(self._primary_location_checkbox).to_be_checked()
         else:
             expect(self._primary_location_checkbox).not_to_be_checked()
 
     def fill_applicant_information(self, applicant_data: dict, expected_state=None):
-        self._run_field("name", applicant_data.get("name"), self._fill_text, self._name_input)
-        self._run_field("zipcode", applicant_data.get("zipcode"), self._fill_zip, applicant_data, expected_state)
-        self._run_field(
-            "street_address_a", applicant_data.get("street_address_a"), self._fill_text, self._street_address_input
-        )
-        self._run_field("fein_or_sec", applicant_data.get("fein_or_sec"), self._fill_text, self._fein_input)
-        self._run_field("sic", applicant_data.get("sic"), self._select_autocomplete, self._sic_input)
-        self._run_field("naics", applicant_data.get("naics"), self._select_autocomplete, self._naics_input)
-        self._run_field(
-            "business_phone_number", applicant_data.get("business_phone_number"), self._fill_text, self._phone_input
-        )
-        self._run_field("website_address", applicant_data.get("website_address"), self._fill_text, self._website_input)
-        self._run_field("effective_date", applicant_data.get("effective_date"), self._select_effective_date)
-        self._run_field("policy_term", applicant_data.get("policy_term"), self._select_policy_term)
+        self._fill_text(self._name_input, applicant_data.get("name"))
+
+        zip_code = applicant_data.get("zipcode")
+        if self._has_value(zip_code):
+            self._fill_zip(applicant_data, expected_state, zip_code)
+
+        self._fill_text(self._street_address_input, applicant_data.get("street_address_a"))
+
+        self._fill_text(self._fein_input, applicant_data.get("fein_or_sec"))
+        self._select_autocomplete(self._sic_input, applicant_data.get("sic"))
+        self._select_autocomplete(self._naics_input, applicant_data.get("naics"))
+        self._fill_text(self._phone_input, applicant_data.get("business_phone_number"))
+        self._fill_text(self._website_input, applicant_data.get("website_address"))
+
+        primary_location = applicant_data.get("primary_location")
+        if self._has_value(primary_location):
+            self._set_primary_location(primary_location)
+
+        effective_date = applicant_data.get("effective_date")
+        if self._has_value(effective_date):
+            self._select_effective_date(effective_date)
+        self._select_policy_term(applicant_data.get("policy_term"))
 
         for field_name in self._coverage_radios:
-            self._run_field(field_name, applicant_data.get(field_name), self._select_coverage, field_name)
-
-        self._run_field("primary_location", applicant_data.get("primary_location"), self._set_primary_location)
+            self._select_coverage(field_name, applicant_data.get(field_name))
 
     def matches_applicant_information(self, applicant_data: dict, expected_state=None) -> bool:
         text_fields = {

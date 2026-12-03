@@ -1,9 +1,8 @@
 from pytest_bdd import given, then, when
 
 from pages.property_insight_page import PropertyInsightPage
-from pages.applicant_information_page import ApplicantInformationPage
 from pages.quote_page import QuotePage
-from utilities.scenario_data import PROPERTY_INSIGHTS, QUOTE_GENERATION, APPLICANT_INFORMATION
+from utilities.scenario_data import PROPERTY_INSIGHTS, QUOTE_GENERATION
 
 
 @given("I am logged into Agency AQ")
@@ -18,7 +17,7 @@ def create_new_quote(authenticated_page):
     quote_page = QuotePage(authenticated_page)
 
     quote_page.create_quote(value_1=QUOTE_GENERATION["line_of_business"], value_2=QUOTE_GENERATION["primary_state"])
-   
+
 
 @when("I navigate to the Property Insight")
 def navigate_to_property_insight(authenticated_page):
