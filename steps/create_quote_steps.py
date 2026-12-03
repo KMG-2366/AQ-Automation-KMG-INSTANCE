@@ -31,10 +31,9 @@ def create_new_quote(authenticated_page):
     # Replace these dictionary keys with the exact
     # normalized Excel column names.
 
-    quote_data = QUOTE_GENERATION[0]
+    value_1 = QUOTE_GENERATION["line_of_business"]
 
-    value_1 = quote_data["line_of_business"]
-    value_2 = quote_data["primary_state"]
+    value_2 = QUOTE_GENERATION["primary_state"]
 
     quote_page.create_quote(value_1=value_1, value_2=value_2)
 

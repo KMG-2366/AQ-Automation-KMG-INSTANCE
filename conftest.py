@@ -186,7 +186,7 @@ def load_scenario_data(request, scenario_id):
                         f"Record index {record_index} is out of range for Scenario ID "
                         f"'{scenario_id}' in sheet '{sheet_name}'."
                     )
-                scenario_data[sheet_name] = [records[record_index]]
+                scenario_data[sheet_name] = records[record_index]
 
     initialize(scenario_data)
     request.node._aq_scenario_id = scenario_id
@@ -345,12 +345,11 @@ def pytest_bdd_before_step(
 ):
     item = request.node
     if not item._aq_allure_inputs_added:
-        quote_data = QUOTE_GENERATION[0] if QUOTE_GENERATION else {}
         for key, label in (
             ("line_of_business", "Line of Business"),
             ("primary_state", "Primary State"),
         ):
-            value = quote_data.get(key)
+            value = QUOTE_GENERATION.get(key)
             if value is not None and value != "":
                 allure.dynamic.parameter(label, str(value))
 

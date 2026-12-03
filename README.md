@@ -12,9 +12,9 @@
 
 ## 2. Key Framework Features
 
-- 🎭 **Playwright Sync Engine:** Fast, deterministic browser automation controlling Google Chrome directly.
-- 🥒 **Behavior-Driven Development (BDD):** Human-readable test scenarios written in Gherkin syntax (`Given`, `When`, `Then`).
-- 📊 **Excel-Driven Data Matrix:** Dynamic test input loading from `testdata/Config.xlsx` with automatic header normalization.
+-  **Playwright Sync Engine:** Fast, deterministic browser automation controlling Google Chrome directly.
+-  **Behavior-Driven Development (BDD):** Human-readable test scenarios written in Gherkin syntax (`Given`, `When`, `Then`).
+-  **Excel-Driven Data Matrix:** Dynamic test input loading from `testdata/Config.xlsx` with automatic header normalization.
 - 🖥️ **Interactive Web Execution Portal:** Built-in web UI (`ui_runner.py`) to launch tests in **Headed** or **Headless** mode, select scenarios, and view live streaming execution logs.
 - ⚡ **Dual Python Compatibility:** Tested and validated on both **Python 3.12** and **Python 3.13**.
 - 🚀 **Automated GitHub Actions CI/CD:** Parallel matrix testing on Pull Requests and pushes to `main` with 14-day artifact retention.

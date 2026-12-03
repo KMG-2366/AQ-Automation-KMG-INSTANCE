@@ -81,7 +81,6 @@ class ExcelReader:
         return scenario_ids
 
     def get_scenario_data(self, scenario_id):
-        """Return every matching record from each worksheet for a scenario."""
 
         scenario_id = self._normalize_scenario_id(scenario_id)
 
@@ -95,7 +94,7 @@ class ExcelReader:
             if not records:
                 continue
 
-            scenario_data[sheet_name] = records
+            scenario_data[sheet_name] = records[0]
 
         if self.source_sheet not in scenario_data:
             raise ValueError(f"Scenario ID '{scenario_id}' not found in '{self.source_sheet}' sheet.")
