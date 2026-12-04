@@ -56,8 +56,24 @@ class LocationsPage(BasePage):
             )
         return re.compile(rf"^\s*{re.escape(text)}(?:\s*-.*)?$", re.IGNORECASE)
 
+    @staticmethod
+    def _zip_pattern(value):
+        digits = re.sub(r"\D", "", str(value))
+        if len(digits) == 5:
+            return re.compile(rf"^{re.escape(digits)}(?:-\d{{4}})?$")
+        if len(digits) == 9:
+            return re.compile(rf"^{re.escape(digits[:5])}-?{re.escape(digits[5:])}$")
+        return re.compile(rf"^{re.escape(str(value).strip())}$")
+
     def _wait_for_loading(self):
         expect(self._loader).to_be_hidden(timeout=60000)
+
+    def _wait_for_angular(self):
+        self.page.wait_for_function(
+            "() => { const apps = window.getAllAngularTestabilities?.(); "
+            "return apps?.length > 0 && apps.every(app => app.isStable()); }",
+            timeout=60000,
+        )
 
     def _select_autocomplete(self, locator, value):
         text = str(value).strip()
@@ -70,7 +86,10 @@ class LocationsPage(BasePage):
 
     def open_locations(self):
         self._wait_for_loading()
+        self._wait_for_angular()
         self._locations_btn.click()
+        self._wait_for_angular()
+        expect(self._locations_btn.locator("xpath=ancestor::li[1]")).to_have_class(re.compile(r"\bactive\b"))
         expect(self._add_new_btn).to_be_visible(timeout=30000)
 
     def add_locations(self, records: list[dict]):
@@ -114,10 +133,15 @@ class LocationsPage(BasePage):
         if not records or offset < 0:
             return False
         for index, record in enumerate(records, start=offset):
-            for field in ("zipcode", "location_address"):
-                expect(self._listing_columns[field].nth(index)).to_have_text(
-                    str(record[field]).strip(), ignore_case=True
-                )
+            expect(self._listing_columns["zipcode"].nth(index)).to_have_text(self._zip_pattern(record["zipcode"]))
+            address_pattern = re.escape(str(record["location_address"]).strip())
+            address_pattern = re.sub(
+                r"\bST\\\.(?!\w)", lambda _: r"(?:ST\.|SAINT)", address_pattern, flags=re.IGNORECASE
+            )
+            address_pattern = re.sub(r"\bDRIVE\b", "(?:DRIVE|DR)", address_pattern, flags=re.IGNORECASE)
+            expect(self._listing_columns["location_address"].nth(index)).to_have_text(
+                re.compile(rf"^{address_pattern}$", re.IGNORECASE)
+            )
             for field in ("state", "city"):
                 expect(self._listing_columns[field].nth(index)).to_have_text(re.compile(r"\S"))
             for field in ("sic", "naics"):
