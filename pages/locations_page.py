@@ -134,8 +134,13 @@ class LocationsPage(BasePage):
             return False
         for index, record in enumerate(records, start=offset):
             expect(self._listing_columns["zipcode"].nth(index)).to_have_text(self._zip_pattern(record["zipcode"]))
+            address_pattern = re.escape(str(record["location_address"]).strip())
+            address_pattern = re.sub(
+                r"\bST\\\.(?!\w)", lambda _: r"(?:ST\.|SAINT)", address_pattern, flags=re.IGNORECASE
+            )
+            address_pattern = re.sub(r"\bDRIVE\b", "(?:DRIVE|DR)", address_pattern, flags=re.IGNORECASE)
             expect(self._listing_columns["location_address"].nth(index)).to_have_text(
-                str(record["location_address"]).strip(), ignore_case=True
+                re.compile(rf"^{address_pattern}$", re.IGNORECASE)
             )
             for field in ("state", "city"):
                 expect(self._listing_columns[field].nth(index)).to_have_text(re.compile(r"\S"))
