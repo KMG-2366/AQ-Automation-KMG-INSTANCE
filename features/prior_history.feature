@@ -1,0 +1,8 @@
+Feature: Prior History
+
+  Scenario: Save all Prior History records from Excel in one quote
+    Given I am logged into Agency AQ
+    When I create a new quote
+    And I navigate to Prior History
+    And I save all Prior History records from Excel in the current quote
+    Then all Prior History records should match the Excel records
