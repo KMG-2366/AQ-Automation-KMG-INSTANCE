@@ -52,6 +52,7 @@ def enter_applicant_details(authenticated_page):
     applicant_data = dict(APPLICANT_INFORMATION)
     assert applicant_data, "No Applicant Information data was loaded for this Scenario ID."
     applicant_page = ApplicantInformationPage(authenticated_page)
+    applicant_page.open_applicant_information()
     applicant_page.fill_applicant_information(applicant_data, expected_state=QUOTE_GENERATION.get("primary_state"))
 
     # Property Insight
