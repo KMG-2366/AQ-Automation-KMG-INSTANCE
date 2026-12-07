@@ -12,7 +12,10 @@ Feature: Create Full Quote
     When I refresh Property Insight once for the saved Locations
     And I navigate to the Property Insight
     And I enter Property Insights data from Excel
-    And I navigate to General Information
+    And I navigate to Contact Information
+    And I enter Contact Information from Excel
+    Then the Contact Information should match Excel data
+    When I navigate to General Information
     And I select all General Information answers from Excel
     Then all General Information answers should match Excel
     When I navigate to Prior History
