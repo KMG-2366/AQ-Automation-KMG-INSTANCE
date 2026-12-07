@@ -6,3 +6,4 @@ Feature: Create Quote
     When I create a new quote
     And I navigate to the full quote page
     Then the full quote page should be displayed
+    And I cancel the current quote

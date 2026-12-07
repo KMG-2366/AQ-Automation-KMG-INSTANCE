@@ -6,3 +6,4 @@ Feature: Prior History
     And I navigate to Prior History
     And I save all Prior History records from Excel in the current quote
     Then all Prior History records should match the Excel records
+    And I cancel the current quote

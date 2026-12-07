@@ -8,3 +8,4 @@ Feature: Locations
     Then all Locations should match the Excel records
     When I refresh Property Insight once for the saved Locations
     Then all Locations should match the Excel records
+    And I cancel the current quote

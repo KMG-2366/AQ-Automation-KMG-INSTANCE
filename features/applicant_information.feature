@@ -6,3 +6,4 @@ Feature: Applicant Information
     And I navigate to Applicant Information
     And I enter Applicant Information from Excel
     Then the Applicant Information should match Excel data
+    And I cancel the current quote
