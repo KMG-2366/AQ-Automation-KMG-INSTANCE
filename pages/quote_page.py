@@ -79,9 +79,7 @@ class QuotePage(BasePage):
         self.navigate_to(self.quote_url)
 
     def cancel_process(self):
-        self.page.wait_for_load_state("domcontentloaded")
-        self._cancel_btn.wait_for(state="visible", timeout=60000)
-        self.click_cncl_btn()
+        self.cancel_quote()
 
     # ========================================================
     # VERIFY FULL QUOTE PAGE

@@ -87,3 +87,15 @@ class BasePage:
         expect(day).to_be_visible()
         day.click()
         expect(date_input).to_have_value(expected_date)
+
+    @log_page_action
+    def cancel_quote(self) -> None:
+        """Click the common top-bar Cancel button to discard the active workbook quote."""
+
+        loader = self.page.locator("app-loader .loader")
+        cancel_btn = self.page.locator(".linkButtons button.special-bg").filter(has_text="Cancel")
+        expect(loader).to_be_hidden(timeout=60000)
+        expect(cancel_btn).to_be_visible(timeout=60000)
+        cancel_btn.click(timeout=60000)
+        expect(loader).to_be_hidden(timeout=60000)
+        expect(self.page.get_by_role("button", name="+ Quote")).to_be_visible(timeout=60000)

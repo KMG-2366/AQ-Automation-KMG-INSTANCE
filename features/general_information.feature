@@ -6,3 +6,4 @@ Feature: General Information
     And I navigate to General Information
     And I select all General Information answers from Excel
     Then all General Information answers should match Excel
+    And I cancel the current quote

@@ -1,13 +1,25 @@
 Feature: Create Full Quote
 
-
   Scenario: Create a new full quote
     Given I am logged into Agency AQ
     When I create a new quote
+    And I navigate to Applicant Information
     And I enter Applicant Information from Excel
-    And I navigate to Locations
+    Then the Applicant Information should match Excel data
+    When I navigate to Locations
     And I save all Locations from Excel in the current quote
+    Then all Locations should match the Excel records
+    When I refresh Property Insight once for the saved Locations
+    And I navigate to the Property Insight
     And I enter Property Insights data from Excel
-    And I navigate to Prior History
+    And I navigate to General Information
+    And I select all General Information answers from Excel
+    Then all General Information answers should match Excel
+    When I navigate to Prior History
     And I save all Prior History records from Excel in the current quote
+    Then all Prior History records should match the Excel records
+    When I navigate to Property Information
+    And I save all Property Information records from Excel in the current quote
+    Then all Property Information records should match the Excel records
     Then quote should be created
+    And I cancel the current quote
