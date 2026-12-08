@@ -152,13 +152,17 @@ class ContactInformationPage(BasePage):
         select.select_option(label=matches[0])
         expect(select.locator("option:checked")).to_have_text(matches[0])
 
-    def _fill_premises_record(self, record, select_location: bool):
-        if select_location:
-            self._select_exact_option(self._premises_location, record["location_number"], "Location Number")
-        else:
-            expect(self._premises_location.locator("option:checked")).to_have_text(
-                re.compile(r"^\s*Select\s*$", re.IGNORECASE)
-            )
+    def _fill_premises_record(self, record):
+        expect(self._premises_location).to_be_visible()
+        expect(self._premises_location).to_be_enabled()
+        self._premises_location.scroll_into_view_if_needed()
+        self._premises_location.click()
+        location = str(record["location_number"]).strip()
+        matching_option = self._premises_location.locator("option").filter(
+            has_text=re.compile(rf"^\s*{re.escape(location)}\s*$", re.IGNORECASE)
+        )
+        expect(matching_option).to_have_count(1, timeout=15000)
+        self._select_exact_option(self._premises_location, record["location_number"], "Location Number")
         expect(self._loader).to_be_hidden(timeout=60000)
         for field, locator in self._premises_text_fields.items():
             value = record.get(field)
@@ -190,71 +194,97 @@ class ContactInformationPage(BasePage):
         expect(self._contact_tab_item).to_have_class(re.compile(r"\bactivated\b"))
         initial_count = self._premises_rows.count()
         if not candidates:
-            return {"status": "SKIPPED_NO_DATA", "initial_count": initial_count, "outcomes": []}
+            raise ValueError("No Premises Information records were found for the current Scenario ID.")
 
         expect(self._premises_add_new).to_be_visible()
         self._premises_add_new.scroll_into_view_if_needed()
         self._premises_add_new.click()
+        expect(self._premises_save_add_new).to_have_count(1)
         expect(self._premises_save_add_new).to_be_visible()
+        expect(self._premises_save_add_new).to_be_enabled()
         available = self._available_premises_locations()
-        outcomes = [None] * len(candidates)
-        eligible = []
         if not available:
-            eligible = [(index, record) for index, record in enumerate(candidates)]
-        else:
-            for index, record in enumerate(candidates):
-                location = record.get("location_number")
-                if not self._has_value(location) or str(location).strip().casefold() not in available:
-                    outcomes[index] = {"status": "SKIPPED_NO_EXACT_MATCH", "record": record}
-                else:
-                    eligible.append((index, record))
-
-        if not eligible:
             self._premises_cancel.click()
             expect(self._premises_save_add_new).to_be_hidden(timeout=30000)
             expect(self._premises_rows).to_have_count(initial_count)
-            return {"status": "SKIPPED_NO_EXACT_MATCH", "initial_count": initial_count, "outcomes": outcomes}
+            raise AssertionError("Locations were not saved in this quote: Premises Location Number has only Select.")
 
-        for saved_index, (record_index, record) in enumerate(eligible):
+        for index, record in enumerate(candidates, start=1):
+            location = record.get("location_number")
+            if not self._has_value(location) or str(location).strip().casefold() not in available:
+                self._premises_cancel.click()
+                expect(self._premises_save_add_new).to_be_hidden(timeout=30000)
+                expect(self._premises_rows).to_have_count(initial_count)
+                raise ValueError(f"Premises record {index} has no exact saved Location Number match in this quote.")
+
+        outcomes = []
+        for saved_index, record in enumerate(candidates):
+            expect(self._loader).to_be_hidden(timeout=60000)
+            expect(self._premises_save_add_new).to_have_count(1)
             expect(self._premises_save_add_new).to_be_visible()
+            expect(self._premises_save_add_new).to_be_enabled()
             current_available = self._available_premises_locations()
             if current_available != available:
                 raise AssertionError("Premises Location Number options changed while processing Excel records.")
-            self._fill_premises_record(record, select_location=bool(available))
-            if saved_index < len(eligible) - 1:
+            self._fill_premises_record(record)
+            if saved_index < len(candidates) - 1:
+                save_action = "Save & Add New"
+                self._premises_save_add_new.scroll_into_view_if_needed()
                 self._premises_save_add_new.click()
             else:
+                save_action = "Save"
+                expect(self._premises_save).to_have_count(1)
+                expect(self._premises_save).to_be_visible()
+                expect(self._premises_save).to_be_enabled()
+                self._premises_save.scroll_into_view_if_needed()
                 self._premises_save.click()
             expect(self._loader).to_be_hidden(timeout=60000)
             expect(self._premises_rows).to_have_count(initial_count + saved_index + 1, timeout=30000)
-            expect(self._premises_rows.nth(initial_count + saved_index)).to_be_visible()
+            self._assert_premises_row(initial_count + saved_index, record)
             expect(self._contact_tab_item).to_have_class(re.compile(r"\bactivated\b"))
-            outcomes[record_index] = {"status": "SAVED", "record": record, "location_selected": bool(available)}
+            outcomes.append({"status": "SAVED", "record": record, "save_action": save_action})
+            if saved_index < len(candidates) - 1:
+                expect(self._premises_location).to_be_visible(timeout=30000)
+                expect(self._premises_location).to_be_enabled()
+                expect(self._premises_save_add_new).to_be_visible(timeout=30000)
+                for field, locator in self._premises_text_fields.items():
+                    if self._has_value(record.get(field)):
+                        expect(locator).to_have_value("", timeout=30000)
+                        break
 
         expect(self._premises_save_add_new).to_be_hidden(timeout=30000)
-        result = {
-            "status": (
-                "SAVED_WITH_PLACEHOLDER"
-                if not available
-                else "SAVED"
-                if len(eligible) == len(candidates)
-                else "SAVED_WITH_SKIPS"
-            ),
-            "initial_count": initial_count,
-            "outcomes": outcomes,
-        }
+        result = {"status": "SAVED", "initial_count": initial_count, "outcomes": outcomes}
         self.matches_premises_information(result)
         return result
+
+    def _assert_premises_row(self, index: int, record: dict):
+        row = self._premises_rows.nth(index)
+        expect(row).to_be_visible()
+        cells = row.locator(":scope > .cell")
+        for column, field in enumerate(self._premises_columns):
+            value = record.get(field)
+            if not self._has_value(value):
+                continue
+            normalized = re.split(r"\s+", str(value).strip())
+            suffix = "" if field == "location_number" else r"\s*$"
+            expected = re.compile(r"^\s*" + r"\s+".join(map(re.escape, normalized)) + suffix, re.IGNORECASE)
+            expect(cells.nth(column)).to_have_text(expected, timeout=30000)
 
     def matches_premises_information(self, result: dict) -> bool:
         expect(self._contact_tab_item).to_have_class(re.compile(r"\bactivated\b"))
         expect(self._premises_add_new).to_be_visible()
-        saved_outcomes = [item for item in result["outcomes"] if item["status"] == "SAVED"]
+        saved_outcomes = result["outcomes"]
+        if (
+            result["status"] != "SAVED"
+            or not saved_outcomes
+            or any(item["status"] != "SAVED" for item in saved_outcomes)
+        ):
+            raise AssertionError("Every applicable Premises record must be saved and verified.")
+        for index, outcome in enumerate(saved_outcomes):
+            expected_action = "Save & Add New" if index < len(saved_outcomes) - 1 else "Save"
+            if outcome["save_action"] != expected_action:
+                raise AssertionError("Premises Save action order does not match the Excel record order.")
         expect(self._premises_rows).to_have_count(result["initial_count"] + len(saved_outcomes), timeout=30000)
-        if not saved_outcomes:
-            if result["status"] not in {"SKIPPED_NO_DATA", "SKIPPED_NO_EXACT_MATCH"}:
-                raise AssertionError("Premises result reports no saved rows without an explicit skip status.")
-            return True
         headers = self._premises.locator("#ListCell.row > .cell")
         expected_headers = (
             "Location Number",
@@ -272,21 +302,7 @@ class ContactInformationPage(BasePage):
         for column, header in enumerate(expected_headers):
             expect(headers.nth(column)).to_have_text(header)
         for index, outcome in enumerate(saved_outcomes, start=result["initial_count"]):
-            record = outcome["record"]
-            cells = self._premises_rows.nth(index).locator(":scope > .cell")
-            for column, field in enumerate(self._premises_columns):
-                if field == "location_number" and not outcome["location_selected"]:
-                    displayed = cells.nth(column).inner_text().strip()
-                    expected_location = str(record.get("location_number") or "").strip()
-                    if displayed and displayed.casefold() not in {"select", expected_location.casefold()}:
-                        raise AssertionError("Saved Premises row displayed an unexpected Location Number.")
-                    continue
-                value = record.get(field)
-                if not self._has_value(value):
-                    continue
-                normalized = re.split(r"\s+", str(value).strip())
-                expected = re.compile(r"^\s*" + r"\s+".join(map(re.escape, normalized)) + r"\s*$", re.IGNORECASE)
-                expect(cells.nth(column)).to_have_text(expected, timeout=30000)
+            self._assert_premises_row(index, outcome["record"])
         return True
 
     def _select_date(self, date_input, calendar_icon, value):
