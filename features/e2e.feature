@@ -15,6 +15,7 @@ Feature: Create Full Quote
     And I navigate to Contact Information
     And I enter Contact Information from Excel
     Then the Contact Information should match Excel data
+    Then the Premises result should match Excel on Contact Information
     When I navigate to General Information
     And I select all General Information answers from Excel
     Then all General Information answers should match Excel
@@ -24,5 +25,8 @@ Feature: Create Full Quote
     When I navigate to Property Information
     And I save all Property Information records from Excel in the current quote
     Then all Property Information records should match the Excel records
+    When I navigate to Excess Liability
+    And I save all Excess Liability records from Excel in the current quote
+    Then all Excess Liability records should match the Excel records
     Then quote should be created
     And I cancel the current quote
