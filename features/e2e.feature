@@ -1,6 +1,7 @@
 Feature: Create Full Quote
 
   Scenario: Create a new full quote
+    Given General Liability Information records are loaded from Excel
     Given I am logged into Agency AQ
     When I create a new quote
     And I navigate to Applicant Information
@@ -22,6 +23,16 @@ Feature: Create Full Quote
     When I navigate to Prior History
     And I save all Prior History records from Excel in the current quote
     Then all Prior History records should match the Excel records
+    When I navigate to Commercial Liability Limits
+    And I enter Commercial Liability Limits from Excel
+    Then the Commercial Liability Limits should match Excel data
+    When I save Schedule of Hazards after Locations from Excel
+    Then all Schedule of Hazards records should be saved from Excel
+    When I enter the remaining Commercial Liability fields from Excel
+    Then the remaining Commercial Liability fields should match Excel data
+    When I navigate to General Liability Information
+    And I enter all General Liability Information records from Excel
+    Then all General Liability Information answers and records should match Excel
     When I navigate to Property Information
     And I save all Property Information records from Excel in the current quote
     Then all Property Information records should match the Excel records
