@@ -36,8 +36,20 @@ Feature: Create Full Quote
     When I navigate to Property Information
     And I save all Property Information records from Excel in the current quote
     Then all Property Information records should match the Excel records
+    When I navigate to Business Auto
+    And I enter Business Auto details from Excel
+    Then all Business Auto records should match Excel data
+    When I navigate to Crime
+    And I save all Crime records from Excel in the current quote
+    Then all Crime records should match the Excel records
     When I navigate to Excess Liability
     And I save all Excess Liability records from Excel in the current quote
     Then all Excess Liability records should match the Excel records
+    When I navigate to Inland Marine
+    And I enter Inland Marine details from Excel
+    Then all Inland Marine records should match Excel data
+    When I navigate to Underwriting Questions
+    And I select all Underwriting Questions answers from Excel
+    Then all Underwriting Questions answers should match Excel
     Then quote should be created
     And I cancel the current quote
