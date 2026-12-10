@@ -51,5 +51,8 @@ Feature: Create Full Quote
     When I navigate to Underwriting Questions
     And I select all Underwriting Questions answers from Excel
     Then all Underwriting Questions answers should match Excel
+    When I navigate to Carrier Submission
+    And I select all Carriers from Excel in the current quote
+    Then all selected Carriers should match the Excel records
     Then quote should be created
     And I cancel the current quote
