@@ -48,9 +48,14 @@ Feature: Create Full Quote
     When I navigate to Inland Marine
     And I enter Inland Marine details from Excel
     Then all Inland Marine records should match Excel data
+    When I navigate to Replacement Cost
+    And I save all Replacement Cost records from Excel in the current quote
+    Then all Replacement Cost records should match the Excel records
     When I navigate to Underwriting Questions
     And I select all Underwriting Questions answers from Excel
     Then all Underwriting Questions answers should match Excel
+    When I navigate to Underwriting Notes
+    Then the Underwriting Notes page should be displayed
     When I navigate to Carrier Submission
     And I select all Carriers from Excel in the current quote
     Then all selected Carriers should match the Excel records
