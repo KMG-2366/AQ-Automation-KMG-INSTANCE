@@ -73,11 +73,12 @@ flowchart TD
 
 ### Execution Lifecycle:
 1. **Trigger:** A developer, QA engineer, or CI pipeline triggers the suite via CLI (`pytest --ids <ID>`) or through the **Web Execution Portal** (`python ui_runner.py`).
-2. **Data Ingestion:** `utilities/excel_reader.py` opens `testdata/Config.xlsx`, extracts the row matching the Scenario ID, normalizes column headers into clean Python keys, and loads them into `utilities/scenario_data.py`.
-3. **Step Resolution:** `pytest-bdd` pairs Gherkin steps from `features/*.feature` with implementations in `steps/*_steps.py`.
-4. **Browser Actions:** Steps invoke methods on Page Object Model classes (`pages/*_page.py`), which inherit from `BasePage` for automatic action logging and Playwright Chrome automation.
-5. **Security & Diagnostics:** Execution logs are sanitized via `utilities/logger.py` to mask credentials. Full-page screenshots are captured after each successful BDD step and at test completion. Authenticated failed attempts also capture a Playwright trace; tracing starts after login to keep SSO credentials out of trace files.
-6. **Reporting:** Allure results include BDD steps, selected non-sensitive Excel inputs, browser/host/runtime metadata, screenshots, and per-attempt logs. Results are compiled into an HTML report after every run.
+2. **Data Ingestion:** `utilities/excel_reader.py` opens `testdata/Config.xlsx`, normalizes column headers into clean Python keys, and loads scenario data into `utilities/scenario_data.py`. To run a module once per matching row (including duplicate Scenario IDs), mark its test with `@pytest.mark.excel_sheet("Locations")` and include `excel_record_index` in the test function arguments. Each test run loads that matching row into the module dictionary.
+3. **Test Isolation:** Every pytest scenario runs in a newly launched browser and context, with a fresh login; browser state is not reused between scenarios.
+4. **Step Resolution:** `pytest-bdd` pairs Gherkin steps from `features/*.feature` with implementations in `steps/*_steps.py`.
+5. **Browser Actions:** Steps invoke methods on Page Object Model classes (`pages/*_page.py`), which inherit from `BasePage` for automatic action logging and Playwright Chrome automation.
+6. **Security & Diagnostics:** Execution logs are sanitized via `utilities/logger.py` to mask credentials. Full-page screenshots are captured after each successful BDD step and at test completion. Authenticated failed attempts also capture a Playwright trace; tracing starts after login to keep SSO credentials out of trace files.
+7. **Reporting:** Allure results include BDD steps, selected non-sensitive Excel inputs, browser/host/runtime metadata, screenshots, and per-attempt logs. Results are compiled into an HTML report after every run.
 
 ---
 

@@ -38,8 +38,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 def pytest_runtest_setup(item):
     """Initialize test-specific state for every attempt."""
 
-    item._aq_authenticated = getattr(item.session, "_aq_authenticated", False)
-    item._aq_screenshot_page = getattr(item.session, "_aq_screenshot_page", None)
+    item._aq_authenticated = False
+    item._aq_screenshot_page = None
     item._aq_reports = {}
     item._aq_allure_inputs_added = False
     item._aq_trace_started = False
@@ -108,6 +108,49 @@ def pytest_generate_tests(metafunc):
             "(ensure Execution=Yes) and no --ids argument was provided."
         )
 
+    sheet_marker = metafunc.definition.get_closest_marker("excel_sheet")
+    if sheet_marker:
+        if len(sheet_marker.args) != 1 or not isinstance(sheet_marker.args[0], str):
+            raise pytest.UsageError("The excel_sheet marker requires one Excel sheet name.")
+
+        if "excel_record_index" not in metafunc.fixturenames:
+            raise pytest.UsageError("Tests marked with excel_sheet must request the excel_record_index argument.")
+
+        sheet_name = sheet_marker.args[0]
+        test_cases = []
+        with ExcelReader() as reader:
+            for scenario_id in scenario_ids:
+                records = reader.get_sheet_records(sheet_name, scenario_id)
+                if not records:
+                    if cli_ids and cli_ids.strip().lower() != "all":
+                        raise pytest.UsageError(f"No records for Scenario ID '{scenario_id}' in sheet '{sheet_name}'.")
+                    test_cases.append(
+                        pytest.param(
+                            scenario_id,
+                            None,
+                            marks=pytest.mark.skip(
+                                reason=f"No records for Scenario ID '{scenario_id}' in sheet '{sheet_name}'."
+                            ),
+                            id=f"{scenario_id}-no-{sheet_name}-records",
+                        )
+                    )
+                    continue
+
+                for record_index in range(len(records)):
+                    test_cases.append(
+                        pytest.param(
+                            scenario_id,
+                            record_index,
+                            id=f"{scenario_id}-{sheet_name}-{record_index + 1}",
+                        )
+                    )
+
+        metafunc.parametrize(("scenario_id", "excel_record_index"), test_cases)
+        return
+
+    if "excel_record_index" in metafunc.fixturenames:
+        raise pytest.UsageError("Tests requesting excel_record_index must be marked with excel_sheet.")
+
     metafunc.parametrize("scenario_id", scenario_ids)
 
 
@@ -118,9 +161,6 @@ def pytest_generate_tests(metafunc):
 
 def pytest_sessionstart(session):
     """Clean previous execution artifacts once at the start of a new run."""
-
-    session._aq_authenticated = False
-    session._aq_screenshot_page = None
 
     clean_previous_artifacts()
 
@@ -135,48 +175,93 @@ def load_scenario_data(request, scenario_id):
     with ExcelReader() as reader:
         scenario_data = reader.get_scenario_data(scenario_id)
 
+        sheet_marker = request.node.get_closest_marker("excel_sheet")
+        if sheet_marker:
+            sheet_name = sheet_marker.args[0]
+            record_index = request.getfixturevalue("excel_record_index")
+            records = reader.get_sheet_records(sheet_name, scenario_id)
+            if record_index is not None:
+                if record_index >= len(records):
+                    raise ValueError(
+                        f"Record index {record_index} is out of range for Scenario ID "
+                        f"'{scenario_id}' in sheet '{sheet_name}'."
+                    )
+                scenario_data[sheet_name] = records[record_index]
+
     initialize(scenario_data)
     request.node._aq_scenario_id = scenario_id
 
-    print(f"\nLoaded scenario data for: {scenario_id}")
+    if sheet_marker and record_index is not None:
+        print(f"\nLoaded scenario data for: {scenario_id} ({sheet_name} record {record_index + 1})")
+    else:
+        print(f"\nLoaded scenario data for: {scenario_id}")
 
 
 # ============================================================
-# BROWSER CONTEXT (SESSION-SCOPED: REUSED ACROSS SCENARIOS)
+# BROWSER CONTEXT (NEW BROWSER PER TEST SCENARIO)
 # ============================================================
 
 
-@pytest.fixture(scope="session")
-def aq_context(browser):
+@pytest.fixture
+def aq_context(launch_browser, browser_context_args, request):
     if not Config.AQ_BASE_URL:
         raise pytest.UsageError("AQ_BASE_URL is missing from the .env file.")
 
-    context = browser.new_context(base_url=Config.AQ_BASE_URL)
-    target_host = urlsplit(Config.AQ_BASE_URL).hostname or "unknown"
-    environment = {
-        "Browser": f"{browser.browser_type.name} {browser.version}",
-        "Operating System": platform.platform(),
-        "Python": platform.python_version(),
-        "Target Host": target_host,
-        "Run Timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
-    }
-    environment_file = ALLURE_RESULTS_DIR / "environment.properties"
-    environment_file.write_text(
-        "".join(f"{key}={value}\n" for key, value in environment.items()),
-        encoding="utf-8",
-    )
+    browser = launch_browser()
+    context = None
+    try:
+        context_args = dict(browser_context_args)
+        context_args["base_url"] = Config.AQ_BASE_URL
+        context = browser.new_context(**context_args)
 
-    yield context
+        if not getattr(request.session, "_aq_environment_written", False):
+            target_host = urlsplit(Config.AQ_BASE_URL).hostname or "unknown"
+            environment = {
+                "Browser": f"{browser.browser_type.name} {browser.version}",
+                "Operating System": platform.platform(),
+                "Python": platform.python_version(),
+                "Target Host": target_host,
+                "Run Timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
+            }
+            environment_file = ALLURE_RESULTS_DIR / "environment.properties"
+            environment_file.write_text(
+                "".join(f"{key}={value}\n" for key, value in environment.items()),
+                encoding="utf-8",
+            )
+            request.session._aq_environment_written = True
 
-    context.close()
+        yield context
+    finally:
+        item = request.node
+        if context is not None:
+            try:
+                if getattr(item, "_aq_trace_started", False):
+                    attempt = getattr(item, "execution_count", 1)
+                    trace_directory = TRACES_DIR / module_name_for(item)
+                    scenario_id = getattr(item, "_aq_scenario_id", None)
+                    if scenario_id:
+                        trace_directory = trace_directory / safe_name(scenario_id)
+
+                    trace_directory.mkdir(parents=True, exist_ok=True)
+                    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+                    trace_path = trace_directory / (f"{safe_name(item.name)}_attempt_{attempt}_{timestamp}.zip")
+                    context.tracing.stop(path=str(trace_path))
+                    item._aq_trace_path = trace_path
+            finally:
+                try:
+                    context.close()
+                finally:
+                    browser.close()
+        else:
+            browser.close()
 
 
 # ============================================================
-# SHARED PAGE (SESSION-SCOPED: REUSED ACROSS SCENARIOS)
+# PAGE (NEW PAGE PER TEST SCENARIO)
 # ============================================================
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def aq_page(aq_context):
     page = aq_context.new_page()
 
@@ -185,41 +270,16 @@ def aq_page(aq_context):
     page.close()
 
 
-@pytest.fixture(autouse=True)
-def finalize_playwright_trace(request):
-    yield
-
-    item = request.node
-    context = getattr(item, "_aq_trace_context", None)
-    if not getattr(item, "_aq_trace_started", False) or context is None:
-        return
-
-    attempt = getattr(item, "execution_count", 1)
-    trace_directory = TRACES_DIR / module_name_for(item)
-    scenario_id = getattr(item, "_aq_scenario_id", None)
-    if scenario_id:
-        trace_directory = trace_directory / safe_name(scenario_id)
-
-    trace_directory.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    trace_path = trace_directory / f"{safe_name(item.name)}_attempt_{attempt}_{timestamp}.zip"
-    context.tracing.stop(path=str(trace_path))
-    item._aq_trace_path = trace_path
-
-
 # ============================================================
-# AUTHENTICATED PAGE (SESSION-SCOPED: LOGIN ONCE PER RUN)
+# AUTHENTICATED PAGE (FRESH LOGIN PER TEST SCENARIO)
 # ============================================================
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def authenticated_page(aq_context, aq_page, request):
     from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
     from pages.login_page import LoginPage
-
-    request.session._aq_authenticated = False
-    request.session._aq_screenshot_page = None
 
     if aq_page.is_closed():
         aq_page = aq_context.new_page()
@@ -249,8 +309,8 @@ def authenticated_page(aq_context, aq_page, request):
             timeout=30000,
         )
 
-    request.session._aq_authenticated = True
-    request.session._aq_screenshot_page = aq_page
+    request.node._aq_authenticated = True
+    request.node._aq_screenshot_page = aq_page
 
     get_logger().info("Authentication completed successfully.")
 
@@ -303,11 +363,11 @@ def pytest_bdd_before_step(
 
 
 def _is_authenticated(item):
-    return bool(getattr(item, "_aq_authenticated", False) or getattr(item.session, "_aq_authenticated", False))
+    return bool(getattr(item, "_aq_authenticated", False))
 
 
 def _get_screenshot_page(item):
-    return getattr(item, "_aq_screenshot_page", None) or getattr(item.session, "_aq_screenshot_page", None)
+    return getattr(item, "_aq_screenshot_page", None)
 
 
 def _capture_screenshot(item, label: str, attach_to_allure: bool = False, allure_name: str = "Screenshot"):

@@ -65,4 +65,8 @@ def verify_full_quote_page(authenticated_page):
         f"Full Quote page was not opened successfully. Current URL: {authenticated_page.url}"
     )
 
-    quote_page.cancel_process()
+
+@when("I cancel the current quote")
+@then("I cancel the current quote")
+def cancel_current_quote(authenticated_page):
+    QuotePage(authenticated_page).cancel_quote()

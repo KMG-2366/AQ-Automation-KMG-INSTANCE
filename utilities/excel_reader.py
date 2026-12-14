@@ -90,43 +90,51 @@ class ExcelReader:
         scenario_data = {}
 
         for sheet_name in self.workbook.sheetnames:
-            sheet = self.workbook[sheet_name]
-
-            headers = next(sheet.iter_rows(min_row=1, max_row=1, values_only=True), None)
-
-            if not headers:
+            records = self.get_sheet_records(sheet_name, scenario_id)
+            if not records:
                 continue
 
-            normalized_headers = [self._normalize_header(header) for header in headers]
-
-            found_row = None
-
-            for row in sheet.iter_rows(min_row=2, values_only=True):
-                current_id = self._normalize_scenario_id(row[0])
-
-                if current_id == scenario_id:
-                    found_row = row
-                    break
-
-            if found_row is None:
-                continue
-
-            module_data = {}
-
-            for index, header in enumerate(normalized_headers[1:], start=1):
-                if header is None:
-                    continue
-
-                value = found_row[index] if index < len(found_row) else None
-
-                module_data[header] = value
-
-            scenario_data[sheet_name] = module_data
+            scenario_data[sheet_name] = records[0]
 
         if self.source_sheet not in scenario_data:
             raise ValueError(f"Scenario ID '{scenario_id}' not found in '{self.source_sheet}' sheet.")
 
         return scenario_data
+
+    def get_sheet_records(self, sheet_name, scenario_id):
+        """Return every record in a sheet matching the selected Scenario ID."""
+
+        scenario_id = self._normalize_scenario_id(scenario_id)
+
+        if not scenario_id:
+            raise ValueError("Scenario ID cannot be empty.")
+
+        if sheet_name not in self.workbook.sheetnames:
+            raise ValueError(f"Sheet '{sheet_name}' not found in workbook.")
+
+        sheet = self.workbook[sheet_name]
+        headers = next(sheet.iter_rows(min_row=1, max_row=1, values_only=True), None)
+
+        if not headers:
+            return []
+
+        normalized_headers = [self._normalize_header(header) for header in headers]
+        records = []
+
+        for row in sheet.iter_rows(min_row=2, values_only=True):
+            if not row or self._normalize_scenario_id(row[0]) != scenario_id:
+                continue
+
+            module_data = {}
+            for index, header in enumerate(normalized_headers[1:], start=1):
+                if header is None:
+                    continue
+
+                module_data[header] = row[index] if index < len(row) else None
+
+            records.append(module_data)
+
+        return records
 
     def close(self):
 
